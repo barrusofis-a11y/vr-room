@@ -12,7 +12,8 @@
   #hud h1{font-size:15px;margin:0 0 6px;font-weight:650;letter-spacing:.2px}
   #hud b{color:#ffd38a;font-weight:600}
   #hud .row{margin:2px 0}
-  #hudToggle{margin-top:6px;background:rgba(22,19,16,.66);color:#f3efe6;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
+  #hudToggle2{display:inline-block;text-decoration:none;margin-left:4px}
+  #hudToggle,#hudToggle2{margin-top:6px;background:rgba(22,19,16,.66);color:#f3efe6;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
   #joy{position:fixed;left:22px;bottom:96px;width:116px;height:116px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);display:none;touch-action:none;z-index:6}
   #knob{position:absolute;left:37px;top:37px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.5);pointer-events:none;transition:transform .05s}
   @media (pointer:coarse){#joy{display:block}}
@@ -31,8 +32,10 @@
     <div class="row"><b>ПК:</b> тягніть мишею — огляд, WASD / стрілки — рух</div>
     <div class="row"><b>Телефон:</b> свайп — огляд, джойстик — рух</div>
     <div class="row"><b>Quest:</b> «ENTER VR» → курок — телепорт, лівий стік — рух, правий — поворот на 30°</div>
+    <div class="row"><b>Цирк:</b> підійдіть до сяючих дверей</div>
   </div>
   <button id="hudToggle">Сховати підказку</button>
+  <a id="hudToggle2" href="circus.html">Рівень 2: Цирк →</a>
 </div>
 <div id="joy"><div id="knob"></div></div>
 
@@ -53,6 +56,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
 document.body.appendChild(renderer.domElement);
+VRButton.registerSessionGrantedListener?.();
 document.body.appendChild(VRButton.createButton(renderer));
 
 const scene = new THREE.Scene();
@@ -466,6 +470,30 @@ const handle = cyl(.01, .01, .12, M.brass, 0, 0, 0, scene, 10);
 handle.rotation.z = Math.PI / 2; handle.position.set(-1.8 + .3, 1.0, HD - .09);
 cyl(.025, .025, .03, M.brass, 0, 0, 0, scene, 14).position.set(-1.8 + .36, 1.0, HD - .06);
 
+/* ---------- Portal to circus (door) ---------- */
+const portalMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false });
+const doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(.86, 2.02), portalMat);
+doorGlow.rotation.y = Math.PI; doorGlow.position.set(-1.8, 1.02, HD - .07); scene.add(doorGlow);
+const signTex = canvasTex(1024, 256, (g, w, h) => {
+  g.fillStyle = '#7d1720'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#e2b54f'; g.lineWidth = 12; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = '#ffe9a8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 130px Georgia,serif'; g.fillText('ЦИРК →', w / 2, h / 2 + 6);
+});
+const doorSign = new THREE.Mesh(new THREE.PlaneGeometry(.9, .225), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }));
+doorSign.rotation.y = Math.PI; doorSign.position.set(-1.8, 2.35, HD - .01); scene.add(doorSign);
+const doorLight = new THREE.PointLight(0xffb347, 1.2, 2.5, 2); doorLight.position.set(-1.8, 1.4, HD - .4); scene.add(doorLight);
+const fromCircus = location.hash === '#from-circus';
+if (fromCircus) rig.position.set(-1.8, 0, 1.2);
+let portalArmed = !fromCircus, leaving = false;
+function checkPortal(t) {
+  portalMat.opacity = .2 + Math.sin(t * 3) * .1;
+  camera.getWorldPosition(head);
+  const inZone = head.z > 2.0 && Math.abs(head.x + 1.8) < .5;
+  if (!inZone && head.z < 1.8) portalArmed = true;
+  if (portalArmed && inZone && !leaving) { leaving = true; location.href = 'circus.html'; }
+}
+
 /* ---------- Lighting ---------- */
 scene.add(new THREE.HemisphereLight(0xdfe8f0, 0x6b5a48, .55));
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.8);
@@ -555,7 +583,7 @@ renderer.xr.addEventListener('sessionend', () => {
 });
 
 /* ---------- Desktop / mobile controls ---------- */
-let yaw = .45, pitch = -.08, drag = null;
+let yaw = fromCircus ? 0 : .45, pitch = -.08, drag = null;
 const el = renderer.domElement;
 el.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); });
 el.addEventListener('pointermove', e => {
@@ -617,6 +645,7 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05);
   if (renderer.xr.isPresenting) updateXR(dt); else updateFlat(dt);
+  checkPortal(clock.elapsedTime);
   const d = new Date(), s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
   hS.rotation.x = s / 60 * Math.PI * 2; hM.rotation.x = m / 60 * Math.PI * 2; hH.rotation.x = h / 12 * Math.PI * 2;
   renderer.render(scene, camera);

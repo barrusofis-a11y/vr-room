@@ -1,6 +1,11 @@
 # VR-кімната
 
-Тривимірна вітальня для Meta Quest на WebXR + three.js.
+Тривимірні рівні для Meta Quest на WebXR + three.js.
+
+| Рівень | Файл | Перехід |
+|---|---|---|
+| 1. Вітальня | `index.html` | сяючі двері «ЦИРК →» |
+| 2. Цирк | `circus.html` | арка «ВИХІД · ДО КІМНАТИ» за спиною |
 
 **Відкрити:** https://barrusofis-a11y.github.io/vr-room/
 
